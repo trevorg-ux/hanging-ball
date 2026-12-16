@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hanging Ball Selborne</title>
+<meta name="claude:search" content="Live golf day scoring app for the Hanging Ball day at Selborne. Scorers enter gross scores hole by hole for each four-ball and the page works out Stableford points, the two prize competitions, an individual leaderboard and a four-ball alliance leaderboard, plus handicaps and a banter wall. Phone-first scoreboard with tabs for Board, Banter, Score, Handicaps, Course and Setup, with a Selborne course guide and hole distances, similar to a Ryder Cup or golf tour live scoring site.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a clubhouse scoreboard on a phone. Sticky tab bar, one column, big condensed numerals. */
+:root{
+  --bg:#F2F5EF; --card:#FFFFFF; --ink:#13251C; --muted:#5E6F65; --line:#D6DDD3;
+  --green:#1E6B45; --green-soft:#E1EFE6; --flag:#D8432B; --gold:#A87500; --on-green:#FFFFFF;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif; --body:"Barlow","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0E1814; --card:#17251E; --ink:#E9F0EA; --muted:#93A69B; --line:#293A31;
+  --green:#58BD86; --green-soft:#1D3328; --flag:#FF7F63; --gold:#E3B341; --on-green:#0E1814; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1814; --card:#17251E; --ink:#E9F0EA; --muted:#93A69B; --line:#293A31;
+  --green:#58BD86; --green-soft:#1D3328; --flag:#FF7F63; --gold:#E3B341; --on-green:#0E1814; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--body)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="netlify-adapter.js"></script>
+</head>
+<body>
+
+<style>
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+header{background:var(--green);color:var(--on-green);padding:0 0 14px}
+.scene{display:block;width:100%;height:170px;object-fit:cover;object-position:50% 48%}
+.photo{display:block;width:100%;height:auto;border-radius:10px;margin:0 0 12px}
+.brand{margin-top:14px}
+.brand{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font:700 34px/1 var(--display);letter-spacing:.02em;text-transform:uppercase;margin:0}
+h1 span{opacity:.75}
+.sub{margin:4px 0 0;font-size:14px;opacity:.9}
+.status{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.22);white-space:nowrap;display:flex;align-items:center;gap:6px}
+.status i{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.6}
+.status.live i{opacity:1;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.summary div{background:rgba(0,0,0,.18);border-radius:8px;padding:8px 10px;min-width:0}
+.summary small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.8}
+.summary b{display:block;font:600 18px/1.15 var(--display);overflow-wrap:anywhere}
+</style>
+<header>
+  <img class="scene" src="banner.jpg" alt="A Selborne green set beside a lake, ringed by coastal forest" width="1440" height="648">
+  <div class="wrap">
+    <div class="brand">
+      <div>
+        <h1>Hanging <span>Ball</span></h1>
+        <p class="sub" id="sub">Selborne Park Golf Club · Pennington</p>
+      </div>
+      <div class="status" id="status"><i></i><span>Connecting</span></div>
+    </div>
+    <div class="summary">
+      <div><small>Leader</small><b id="sum-leader">No scores yet</b></div>
+      <div><small>Alliance leader</small><b id="sum-team">Not drawn</b></div>
+      <div><small>Players scoring</small><b id="sum-in">0 of 48</b></div>
+    </div>
+  </div>
+</header>
+
+<style>
+nav{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+nav .wrap{display:grid;grid-template-columns:repeat(6,1fr);padding:0 4px}
+nav a{padding:12px 0 10px;text-align:center;text-decoration:none;color:var(--muted);font:600 14px/1 var(--display);letter-spacing:.03em;text-transform:uppercase;border-bottom:3px solid transparent}
+nav a[aria-current="page"]{color:var(--green);border-bottom-color:var(--green)}
+</style>
+<nav aria-label="Sections"><div class="wrap">
+  <a href="#board">Board</a><a href="#banter">Banter</a><a href="#cards">Score</a><a href="#hcp">Hcps</a><a href="#course">Course</a><a href="#setup">Setup</a>
+</div></nav>
+
+<style>
+main{padding:16px 0 80px}
+.note{background:var(--green-soft);border-radius:8px;padding:10px 12px;font-size:14px;margin:0 0 12px}
+.note.warn{background:transparent;border:1px solid var(--flag);color:var(--flag)}
+h2{font:700 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:.04em;margin:20px 0 8px;text-wrap:balance}
+h2:first-child{margin-top:0}
+.hint{color:var(--muted);font-size:14px;margin:0 0 10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px;background:var(--card)}
+.seg button{border:0;background:none;padding:8px 16px;font-weight:600;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--green);color:var(--on-green)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.row{display:grid;grid-template-columns:38px 1fr auto auto;gap:8px;align-items:center;padding:9px 12px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row.head{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:7px 12px;background:var(--bg)}
+.row.idle{color:var(--muted)}
+.pos{font:600 18px/1 var(--display);color:var(--muted)}
+.row.top .pos{color:var(--gold)}
+.who{min-width:0}
+.who b{font-weight:600;display:block;overflow-wrap:anywhere}
+.who small{color:var(--muted);font-size:12.5px;display:block;overflow-wrap:anywhere}
+.thru{font-size:13px;color:var(--muted);min-width:34px;text-align:right}
+.pts{font:700 24px/1 var(--display);min-width:40px;text-align:right}
+.row.top .pts{color:var(--green)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.stat h3{margin:0 0 6px;font:700 16px/1.1 var(--display);text-transform:uppercase;letter-spacing:.05em;color:var(--green)}
+.stat ol{margin:0;padding:0;list-style:none}
+.stat li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:15px}
+.stat li b{font:600 17px/1.2 var(--display);white-space:nowrap}
+.stat p{margin:0;color:var(--muted);font-size:14px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:500}
+input[type=text],input[type=number],select,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--ink);font-size:16px;width:100%;min-width:0}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--green);border-color:var(--green);color:var(--on-green)}
+.btn.danger{border-color:var(--flag);color:var(--flag)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+/* score entry */
+.holes{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;margin:8px 0 0}
+.holes button{flex:0 0 42px;height:46px;border-radius:8px;border:1px solid var(--line);background:var(--card);font:600 19px/1 var(--display);cursor:pointer;position:relative}
+.holes button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.holes button.done::after{content:"";position:absolute;left:50%;bottom:5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--green)}
+.holehead{display:flex;align-items:baseline;gap:12px;margin:4px 0 10px}
+.holehead b{font:700 30px/1 var(--display);text-transform:uppercase}
+.holehead span{color:var(--muted);font-weight:500}
+.entry{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.entry:first-child{border-top:0}
+.dots{color:var(--flag);letter-spacing:2px;font-size:11px}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font:600 24px/1 var(--display);cursor:pointer}
+.step output{width:38px;text-align:center;font:700 30px/1 var(--display)}
+.step output.empty{color:var(--line)}
+.chip{min-width:46px;text-align:center;border-radius:6px;padding:5px 6px;font:600 15px/1 var(--display);background:var(--bg);color:var(--muted)}
+.chip.good{background:var(--green);color:var(--on-green)}
+.chip.blob{background:transparent;border:1px solid var(--flag);color:var(--flag)}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;font-size:14px;width:100%}
+th,td{padding:6px 7px;text-align:center;border-top:1px solid var(--line);white-space:nowrap}
+tr:first-child th{border-top:0;color:var(--muted);font-weight:500;font-size:12px}
+td.n,th.n{text-align:left;position:sticky;left:0;background:var(--card);font-weight:600}
+td.under{color:var(--flag);font-weight:600}
+td.tot{font:700 17px/1 var(--display)}
+/* handicaps and setup */
+.hrow{display:grid;grid-template-columns:1fr 72px 52px 52px;gap:8px;align-items:center;padding:7px 12px;border-top:1px solid var(--line)}
+.hrow:first-child{border-top:0}
+.hrow.head{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);background:var(--bg);text-align:center}
+.hrow.head span:first-child{text-align:left}
+.hrow input{padding:8px 6px;text-align:center}
+.hc{font-size:20px;font-weight:600;text-align:center;color:var(--muted)}
+.hc.pl{color:var(--green);font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fb{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px}
+.fb h3{margin:0;font:700 18px/1 var(--display);text-transform:uppercase;letter-spacing:.04em}
+.fbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.course{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.course div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.course b{grid-column:1/-1;font:600 15px/1 var(--display);text-transform:uppercase}
+.course input{padding:6px;text-align:center}
+.course label{font-size:11px;color:var(--muted);display:grid;gap:2px}
+.msg{padding:10px 12px;border-top:1px solid var(--line)}
+.msg:first-child{border-top:0}
+.msg small{color:var(--muted);font-size:12.5px}
+.msg p{margin:2px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.empty{padding:22px 14px;text-align:center;color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.on{opacity:1}
+@media (max-width:420px){.course{grid-template-columns:repeat(2,1fr)}.step button{width:40px;height:40px}}
+</style>
+<main><div class="wrap" id="view"><p class="empty">Loading the board</p></div></main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+var ROSTER=["Andrew Imray","Andrew Sharp","Ant Cox","Attie","Brad Ruiter","Billy","Brian Morten","Brendon Mack","Cameron Buys","Craig Jarman","Craig Stubbs","De Wet du Rand","Fourie Zietsman","Gav Roberts","Geoff Waters","G P","Groome","Grant Smiley Mason","Gareth Hampo","Gary Blue Ocean","Hartwieg","Hugo Du Plessis","Bobby Van Der Hoff","Jay Whiley","John Renwick","Justin GD","Kevin McIntosh","Lance Arde","Matt Steyn","Mark Bingham","Matthew Wallbridge","Marc Cardoso","Michael Hartley","Gary Barker","Milo Dogfather","Peter Boysen","Raynard Odel","Rhys","Ryan Vincent","Russ Symcox","Shaun Cross","Scott Mitchell","Sean Killoran","Shane Grant","Steven Green","Todd Barker","Dudley","Willy Dowsett"];
+var PLAYERS=ROSTER.map(function(n,i){return{id:"p"+String(i+1).padStart(2,"0"),name:n};});
+var NAME={};PLAYERS.forEach(function(p){NAME[p.id]=p.name;});
+var NG=12;
+var DRAW={"g":{"g1":["p03","p14","p45","p47"],"g2":["p07","p39","p05","p19"],"g3":["p44","p13","p40","p11"],"g4":["p26","p30","p01","p32"],"g5":["p08","p17","p35","p29"],"g6":["p04","p15","p20","p23"],"g7":["p02","p33","p36","p10"],"g8":["p42","p38","p41","p43"],"g9":["p46","p16","p12","p31"],"g10":["p27","p21","p06","p28"],"g11":["p37","p22","p25","p18"],"g12":["p09","p48","p24","p34"]},"s":{"g1":"09:56 · 1st tee","g2":"10:04 · 1st tee","g3":"10:12 · 1st tee","g4":"10:20 · 1st tee","g5":"10:28 · 1st tee","g6":"10:36 · 1st tee","g7":"09:56 · 10th tee","g8":"10:04 · 10th tee","g9":"10:12 · 10th tee","g10":"10:20 · 10th tee","g11":"10:28 · 10th tee","g12":"10:36 · 10th tee"},"h":{"p01":10,"p02":5.9,"p03":17.2,"p04":17.1,"p05":20.5,"p06":30.3,"p07":22.7,"p08":6.2,"p09":10.1,"p10":18,"p11":12,"p12":6.2,"p13":1,"p14":23,"p15":21.9,"p16":16,"p17":5.7,"p18":13.7,"p19":17.1,"p20":13.5,"p21":10.4,"p22":18,"p23":9.8,"p24":10,"p25":16,"p26":5.5,"p27":16.8,"p28":14.1,"p29":31,"p30":6.7,"p31":12,"p32":10.7,"p33":14.1,"p34":4.6,"p35":9.5,"p36":18,"p37":4.1,"p38":14.4,"p39":10.3,"p40":10,"p41":26.7,"p42":16,"p43":16,"p44":14.6,"p45":17.1,"p46":9,"p47":1.5,"p48":3.3}};
+var DEF={pars:[5,4,5,3,4,3,4,4,4,5,3,5,4,4,3,4,4,4],si:[9,13,5,15,1,11,7,17,3,10,18,2,4,12,14,8,6,16],allow:100,count:2,date:""};
+var LS="hangingball-v1";
+var S={players:{},cfg:{},banter:[]};
+var db=null,mode="connecting",readOnly=false,loaded={players:false,cfg:false},stale=false;
+var exists={},dirty={},timers={},busy={};
+var ui={board:"ind",group:"",hole:1,confirm:""};
+try{var u=JSON.parse(localStorage.getItem(LS+"-ui")||"{}");if(u.group)ui.group=u.group;if(u.hole)ui.hole=u.hole;}catch(e){}
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function $(id){return document.getElementById(id);}
+function toast(t){var el=$("toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove("on");},2600);}
+function isObj(v){return v&&typeof v==="object"&&!Array.isArray(v);}
+function merge(a,b){var o=Object.assign({},a);Object.keys(b).forEach(function(k){o[k]=isObj(b[k])&&isObj(o[k])?merge(o[k],b[k]):b[k];});return o;}
+function arr18(v,d,lo,hi){if(!Array.isArray(v)||v.length!==18)return d;return v.map(function(x,i){x=Number(x);return x>=lo&&x<=hi?Math.round(x):d[i];});}
+
+/* ---------- config and scoring ---------- */
+function cfg(){var c=S.cfg||{};var a=Number(c.allow),n=c.count==null?0:Number(c.count);
+  return{pars:arr18(c.pars,DEF.pars,3,6),si:arr18(c.si,DEF.si,1,18),allow:a>=50&&a<=100?a:90,count:n>=0&&n<=4?Math.round(n):0,
+    date:typeof c.date==="string"?c.date:"",slope:Number(c.slope)>=55&&Number(c.slope)<=155?Number(c.slope):130,cr:Number(c.cr)>=55&&Number(c.cr)<=85?Number(c.cr):70.7,groups:drawLive()?DRAW.g:isObj(c.groups)?c.groups:{},starts:drawLive()?DRAW.s:isObj(c.starts)?c.starts:{}};}
+function slots(g){var a=cfg().groups["g"+g];var o=["","","",""];if(Array.isArray(a))for(var i=0;i<4;i++)if(NAME[a[i]])o[i]=a[i];return o;}
+function members(g){return slots(g).filter(Boolean);}
+function groupOf(id){for(var g=1;g<=NG;g++)if(members(g).indexOf(id)>=0)return g;return 0;}
+var DRAW_V=3;
+function drawLive(){return Number((S.cfg||{}).drawV)!==DRAW_V;}
+function hcp(id){if(drawLive())return DRAW.h[id]||0;var v=Number((S.players[id]||{}).hcp);return isFinite(v)?v:0;}
+function materialize(){if(!drawLive())return;
+  PLAYERS.forEach(function(p){if((S.players[p.id]||{}).hcp!==DRAW.h[p.id])write("players/"+p.id,{hcp:DRAW.h[p.id]});});
+  write("config/main",{drawV:DRAW_V,groups:DRAW.g,starts:DRAW.s});}
+function courseH(id){var c=cfg(),par=c.pars.reduce(function(a,b){return a+b;},0);return Math.round(hcp(id)*c.slope/113+(c.cr-par));}
+function playing(id){return Math.round(courseH(id)*cfg().allow/100);}
+function strokes(ph,si){if(ph>=0)return Math.floor(ph/18)+(si<=ph%18?1:0);return si>18+ph?-1:0;}
+function gross(id,h){var v=(S.players[id]||{})["h"+h];return typeof v==="number"&&v>0?v:null;}
+function points(id,h,c){var g=gross(id,h);if(g==null)return null;return Math.max(0,2+c.pars[h-1]+strokes(playing(id),c.si[h-1])-g);}
+function total(id,c){var t={id:id,pts:0,thru:0,gross:0,f9:0,b9:0,fn:0,bn:0,birdies:0,blobs:0,best:0,bestHole:0};
+  for(var h=1;h<=18;h++){var p=points(id,h,c);if(p==null)continue;var g=gross(id,h);
+    t.pts+=p;t.thru++;t.gross+=g;if(h<=9){t.f9+=p;t.fn++;}else{t.b9+=p;t.bn++;}
+    if(g<c.pars[h-1])t.birdies++;if(p===0)t.blobs++;if(p>t.best){t.best=p;t.bestHole=h;}}
+  return t;}
+function teamTotal(g,c){var m=members(g),t={g:g,pts:0,thru:0,m:m};
+  for(var h=1;h<=18;h++){var ps=m.map(function(id){return points(id,h,c);}).filter(function(p){return p!=null;});
+    if(!ps.length)continue;t.thru++;ps.sort(function(a,b){return b-a;});t.pts+=ps.slice(0,c.count||((h-1)%3+1)).reduce(function(a,b){return a+b;},0);}
+  return t;}
+function ranked(list){list.sort(function(a,b){return b.pts-a.pts||(b.b9||0)-(a.b9||0)||b.thru-a.thru;});
+  list.forEach(function(t,i){var p=i&&list[i-1].pts===t.pts?list[i-1].rank:i+1;t.rank=p;});
+  list.forEach(function(t,i){var tie=(list[i-1]&&list[i-1].rank===t.rank)||(list[i+1]&&list[i+1].rank===t.rank);t.pos=(tie?"T":"")+t.rank;});return list;}
+
+/* ---------- storage ---------- */
+function canEdit(){if(mode==="local")return true;if(mode!=="live"){toast("Still connecting to live scores. Try again in a moment.");return false;}
+  if(readOnly){toast("You can follow the scores but not change them.");return false;}
+  if(!loaded.players||!loaded.cfg){toast("Still loading the latest scores. Try again in a moment.");return false;}return true;}
+function applyLocal(path,f){var id=path.split("/")[1];
+  if(path.indexOf("players/")===0)S.players[id]=Object.assign({},S.players[id],f);else S.cfg=merge(S.cfg,f);}
+function docBody(path){return path.indexOf("players/")===0?Object.assign({},S.players[path.split("/")[1]]):Object.assign({},S.cfg);}
+function write(path,f){applyLocal(path,f);
+  if(mode==="local"){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}return;}
+  dirty[path]=merge(dirty[path]||{},f);clearTimeout(timers[path]);timers[path]=setTimeout(function(){flush(path);},450);}
+function flush(path){if(busy[path]||!dirty[path]||!db)return;var f=dirty[path];delete dirty[path];busy[path]=true;
+  var ref=db.doc(path);
+  var p=exists[path]?ref.update(f).catch(function(e){if(e&&e.code==="invalid_argument")return ref.set(docBody(path));throw e;}):ref.set(docBody(path));
+  p.then(function(){exists[path]=true;}).catch(function(e){
+    if(e&&e.code==="invalid_argument"){readOnly=true;toast("That change was not saved. You have view-only access.");refetch();}
+    else if(e&&e.code==="quota_exceeded")toast("Storage is full, so that change was not saved.");
+    else{toast("Could not save just now. Check your signal and try again.");}
+  }).then(function(){busy[path]=false;if(dirty[path])flush(path);render();});}
+function overlay(){Object.keys(dirty).forEach(function(p){applyLocal(p,dirty[p]);});}
+function takePlayers(snap){var next={};snap.docs.forEach(function(d){if(NAME[d.id]){next[d.id]=Object.assign({},d.data());exists["players/"+d.id]=true;}});
+  S.players=next;if(!snap.metadata.fromCache){loaded.players=true;stale=false;}overlay();}
+function takeCfg(snap){if(snap.exists){S.cfg=Object.assign({},snap.data());exists["config/main"]=true;}else if(!snap.metadata.fromCache)S.cfg={};
+  if(!snap.metadata.fromCache){loaded.cfg=true;stale=false;}overlay();}
+function refetch(){if(!db)return;db.collection("players").get().then(function(s){dirty={};takePlayers(s);render();}).catch(function(){});
+  db.doc("config/main").get().then(function(s){takeCfg(s);render();}).catch(function(){});}
+function goLocal(){mode="local";try{var s=JSON.parse(localStorage.getItem(LS)||"null");if(s&&isObj(s.players)){S.players=s.players;S.cfg=isObj(s.cfg)?s.cfg:{};S.banter=Array.isArray(s.banter)?s.banter:[];}}catch(e){}render();}
+function goLive(d){db=d;mode="live";
+  var timer=setTimeout(function(){if(!loaded.players||!loaded.cfg){stale=true;render();}},10000);
+  function dead(e){clearTimeout(timer);stale=true;render();}
+  db.collection("players").onSnapshot(function(s){takePlayers(s);if(loaded.players&&loaded.cfg)clearTimeout(timer);render(true);},dead);
+  db.doc("config/main").onSnapshot(function(s){takeCfg(s);if(loaded.players&&loaded.cfg)clearTimeout(timer);render(true);},dead);
+  db.collection("banter").orderBy("ts","desc").limit(150).onSnapshot(function(s){
+    S.banter=s.docs.map(function(d){return d.data();});if(route()==="banter")render(true);},function(){});
+  render();}
+if(window.claude&&typeof window.claude.use==="function"){window.claude.use("db").then(function(d){d?goLive(d):goLocal();},goLocal);}else{setTimeout(goLocal,0);}
+
+/* ---------- views ---------- */
+function route(){var h=location.hash.replace("#","");return["board","banter","cards","hcp","course","setup"].indexOf(h)>=0?h:"board";}
+function gLabel(id){var g=groupOf(id);return g?"4-Ball "+g:"";}
+var views={};
+
+views.board=function(c){
+  var h='<div class="seg" role="group" aria-label="Leaderboard"><button data-act="board" data-v="ind" aria-pressed="'+(ui.board==="ind")+'">Individual</button><button data-act="board" data-v="team" aria-pressed="'+(ui.board==="team")+'">Alliance</button></div>';
+  if(ui.board==="ind"){
+    var all=PLAYERS.map(function(p){return total(p.id,c);});
+    var on=ranked(all.filter(function(t){return t.thru;})),off=all.filter(function(t){return!t.thru;});
+    h+='<p class="hint">Individual Stableford'+(c.allow<100?" at "+c.allow+"% handicap":"")+'. Ties split on the back nine.</p><div class="list"><div class="row head"><span>Pos</span><span>Player</span><span>Thru</span><span>Pts</span></div>';
+    on.forEach(function(t){h+='<div class="row'+(t.rank===1?" top":"")+'"><span class="pos">'+t.pos+'</span><span class="who"><b>'+esc(NAME[t.id])+'</b><small>Hcp '+playing(t.id)+(gLabel(t.id)?" · "+gLabel(t.id):"")+'</small></span><span class="thru">'+(t.thru===18?"F":t.thru)+'</span><span class="pts">'+t.pts+'</span></div>';});
+    off.forEach(function(t){h+='<div class="row idle"><span class="pos">–</span><span class="who"><b>'+esc(NAME[t.id])+'</b><small>Hcp '+playing(t.id)+(gLabel(t.id)?" · "+gLabel(t.id):"")+'</small></span><span class="thru">–</span><span class="pts">–</span></div>';});
+    h+='</div>';
+  }else{
+    var teams=[];for(var g=1;g<=NG;g++)if(members(g).length)teams.push(teamTotal(g,c));
+    h+='<p class="hint">'+(c.count?'Best '+c.count+' Stableford score'+(c.count>1?"s":"")+' per hole count for each four-ball.':'Alliance Waltz 1-2-3: one score counts on the 1st, two on the 2nd, three on the 3rd, then repeat.')+'</p>';
+    if(!teams.length)h+='<div class="list"><p class="empty">The four-balls have not been drawn yet. Add them under Setup.</p></div>';
+    else{ranked(teams);h+='<div class="list"><div class="row head"><span>Pos</span><span>Four-ball</span><span>Thru</span><span>Pts</span></div>';
+      teams.forEach(function(t){var st=c.starts["g"+t.g];h+='<div class="row'+(t.rank===1&&t.thru?" top":"")+(t.thru?"":" idle")+'"><span class="pos">'+(t.thru?t.pos:"–")+'</span><span class="who"><b>4-Ball '+t.g+(st?" · "+esc(st):"")+'</b><small>'+t.m.map(function(id){return esc(NAME[id]);}).join(", ")+'</small></span><span class="thru">'+(t.thru===18?"F":t.thru||"–")+'</span><span class="pts">'+(t.thru?t.pts:"–")+'</span></div>';});
+      h+='</div>';}
+  }
+  return h;};
+
+views.leaders=function(c){
+  var all=PLAYERS.map(function(p){return total(p.id,c);});
+  function card(title,list,val,fmt){list=list.slice().sort(function(a,b){return val(b)-val(a);}).slice(0,3);
+    var h='<div class="stat"><h3>'+title+'</h3>';
+    if(!list.length)return h+'<p>Waiting for scores</p></div>';
+    return h+'<ol>'+list.map(function(t){return'<li><span>'+esc(NAME[t.id])+'</span><b>'+fmt(t)+'</b></li>';}).join("")+'</ol></div>';}
+  var h='<h2>Leaders</h2><p class="hint">Updated as cards come in.</p><div class="stats">';
+  h+=card("Best front nine",all.filter(function(t){return t.fn===9;}),function(t){return t.f9;},function(t){return t.f9+" pts";});
+  h+=card("Best back nine",all.filter(function(t){return t.bn===9;}),function(t){return t.b9;},function(t){return t.b9+" pts";});
+  h+=card("Lowest gross",all.filter(function(t){return t.thru===18;}),function(t){return-t.gross;},function(t){return t.gross;});
+  h+=card("Most birdies or better",all.filter(function(t){return t.birdies;}),function(t){return t.birdies;},function(t){return t.birdies;});
+  h+=card("Best single hole",all.filter(function(t){return t.best>=3;}),function(t){return t.best;},function(t){return t.best+" pts, hole "+t.bestHole;});
+  h+=card("Most blobs",all.filter(function(t){return t.blobs;}),function(t){return t.blobs;},function(t){return t.blobs;});
+  return h+'</div>';};
+
+function banterList(){if(!S.banter.length)return'<p class="empty">Nothing yet. Start the chirping.</p>';
+  return S.banter.map(function(m){var d=new Date(Number(m.ts)||0);return'<div class="msg"><small><b>'+esc(m.name||"Anon")+'</b> · '+esc(d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}))+'</small><p>'+esc(m.text)+'</p></div>';}).join("");}
+views.banter=function(){
+  if($("banter-list")){$("banter-list").innerHTML=banterList();return null;}
+  var nm="";try{nm=localStorage.getItem(LS+"-name")||"";}catch(e){}
+  return'<h2>Banter</h2><form id="banter-form" class="fb" style="margin-bottom:12px"><label class="field">Your name<input type="text" id="banter-name" maxlength="30" value="'+esc(nm)+'" autocomplete="nickname"></label><label class="field">Message<textarea id="banter-text" rows="2" maxlength="280"></textarea></label><div><button class="btn primary" type="submit">Post</button></div></form><div class="list" id="banter-list">'+banterList()+'</div>';};
+
+views.cards=function(c){
+  var opts="",have=[];for(var g=1;g<=NG;g++)if(members(g).length)have.push(g);
+  if(ui.group!=="all"&&have.indexOf(Number(ui.group))<0)ui.group=have.length?String(have[0]):"all";
+  have.forEach(function(g){var st=c.starts["g"+g];opts+='<option value="'+g+'"'+(String(g)===ui.group?" selected":"")+'>4-Ball '+g+(st?" · "+esc(st):"")+'</option>';});
+  opts+='<option value="all"'+(ui.group==="all"?" selected":"")+'>All players</option>';
+  var ids=ui.group==="all"?PLAYERS.map(function(p){return p.id;}):members(Number(ui.group));
+  var hole=ui.hole,par=c.pars[hole-1],si=c.si[hole-1];
+  var h='<label class="field">Four-ball<select id="sel-group">'+opts+'</select></label>';
+  if(!have.length)h+='<p class="hint" style="margin-top:8px">Four-balls are not drawn yet, so every player is listed.</p>';
+  h+='<div class="holes" id="holes">';
+  for(var i=1;i<=18;i++){var done=ids.length&&ids.every(function(id){return gross(id,i)!=null;});
+    h+='<button data-act="hole" data-h="'+i+'" aria-pressed="'+(i===hole)+'"'+(done?' class="done"':"")+' aria-label="Hole '+i+(done?", scored":"")+'">'+i+'</button>';}
+  h+='</div><div class="holehead"><b>Hole '+hole+'</b><span>Par '+par+' · Stroke '+si+'</span></div><div class="list">';
+  ids.forEach(function(id){var g=gross(id,hole),p=points(id,hole,c),s=strokes(playing(id),si);
+    h+='<div class="entry"><span class="who"><b>'+esc(NAME[id])+'</b><small>Hcp '+playing(id)+(s>0?' <span class="dots" aria-label="'+s+' shot'+(s>1?"s":"")+'">'+"●".repeat(s)+'</span>':"")+'</small></span>'+
+      '<span class="step"><button data-act="dec" data-p="'+id+'" aria-label="One less for '+esc(NAME[id])+'">−</button><output class="'+(g==null?"empty":"")+'">'+(g==null?par:g)+'</output><button data-act="inc" data-p="'+id+'" aria-label="One more for '+esc(NAME[id])+'">+</button></span>'+
+      '<span class="chip'+(p==null?"":p>=3?" good":p===0?" blob":"")+'">'+(p==null?"–":p+" pt"+(p===1?"":"s"))+'</span></div>';});
+  h+='</div><div class="btns"><button class="btn" data-act="prev"'+(hole===1?" disabled":"")+'>Previous hole</button><button class="btn primary" data-act="next"'+(hole===18?" disabled":"")+'>Next hole</button><button class="btn" data-act="clearhole">Clear this hole</button></div>';
+  h+='<p class="hint">First tap on − or + enters par. A red dot marks a handicap shot on this hole.</p>';
+  if(ui.group!=="all"&&ids.length){
+    h+='<h2>Card</h2><div class="scroll"><table><tr><th class="n">Hole</th>';for(i=1;i<=18;i++)h+='<th>'+i+'</th>';h+='<th>Pts</th></tr><tr><th class="n">Par</th>';
+    for(i=1;i<=18;i++)h+='<th>'+c.pars[i-1]+'</th>';h+='<th></th></tr>';
+    ids.forEach(function(id){h+='<tr><td class="n">'+esc(NAME[id])+'</td>';for(var k=1;k<=18;k++){var gg=gross(id,k);h+='<td'+(gg!=null&&gg<c.pars[k-1]?' class="under"':"")+'>'+(gg==null?"·":gg)+'</td>';}
+      h+='<td class="tot">'+total(id,c).pts+'</td></tr>';});
+    h+='</table></div>';}
+  return h;};
+
+views.hcp=function(c){
+  var h='<h2>Handicaps</h2><p class="hint">Enter the handicap index. Course is the Selborne course handicap from slope '+c.slope+' and course rating '+c.cr+'. Playing is '+c.allow+'% of that, and is what shots and points use.</p><div class="list"><div class="hrow head"><span>Player</span><span>Index</span><span>Course</span><span>Playing</span></div>';
+  PLAYERS.slice().sort(function(a,b){return a.name.localeCompare(b.name);}).forEach(function(p){
+    h+='<label class="hrow" for="hc-'+p.id+'"><span class="who"><b>'+esc(p.name)+'</b><small>'+(gLabel(p.id)||"No four-ball yet")+'</small></span><input type="number" inputmode="decimal" id="hc-'+p.id+'" data-hcp="'+p.id+'" min="-9" max="54" step="0.1" value="'+(drawLive()||(S.players[p.id]||{}).hcp!=null?esc(hcp(p.id)):"")+'" placeholder="0"><span class="num hc" id="ch-'+p.id+'">'+courseH(p.id)+'</span><span class="num hc pl" id="po-'+p.id+'">'+playing(p.id)+'</span></label>';});
+  return h+'</div>';};
+
+views.setup=function(c){
+  var sorted=PLAYERS.slice().sort(function(a,b){return a.name.localeCompare(b.name);});
+  var placed=PLAYERS.filter(function(p){return groupOf(p.id);}).length;
+  var h='<h2>Day</h2><div class="grid2"><label class="field">Date shown under the title<input type="text" id="cf-date" maxlength="40" value="'+esc(c.date)+'" placeholder="e.g. Sat 16 Jan 2027"></label>'+
+    '<label class="field">Handicap allowance<select id="cf-allow">'+[100,95,90,85,80,75].map(function(v){return'<option value="'+v+'"'+(v===c.allow?" selected":"")+'>'+v+'%</option>';}).join("")+'</select></label>'+
+    '<label class="field">Four-ball scores to count per hole<select id="cf-count">'+[0,1,2,3,4].map(function(v){return'<option value="'+v+'"'+(v===c.count?" selected":"")+'>'+(v?'Best '+v:'Waltz 1-2-3')+'</option>';}).join("")+'</select></label>'+
+    '<label class="field">Slope rating of the tees played<input type="number" inputmode="numeric" id="cf-slope" min="55" max="155" step="1" value="'+c.slope+'"></label>'+
+    '<label class="field">Course rating of the tees played<input type="number" inputmode="decimal" id="cf-cr" min="55" max="85" step="0.1" value="'+c.cr+'"></label></div>'+
+    '<p class="hint" style="margin-top:8px">Course handicap = index × slope ÷ 113 + (course rating − par). The course handicap is rounded, then the allowance is applied and rounded again. Check both ratings against the Selborne card for the tees you play.</p>';
+  h+='<h2>Four-balls</h2><p class="hint">'+placed+' of 48 players placed. Picking a player who is already in a four-ball moves him.</p><div class="btns">';
+  if(ui.confirm==="draw")h+='<button class="btn danger" data-act="draw-yes">Yes, replace every four-ball</button><button class="btn" data-act="cancel">Cancel</button>';
+  else if(ui.confirm==="ungroup")h+='<button class="btn danger" data-act="ungroup-yes">Yes, empty every four-ball</button><button class="btn" data-act="cancel">Cancel</button>';
+  else if(ui.confirm==="official")h+='<button class="btn primary" data-act="official-yes">Yes, load 12 four-balls and 48 handicaps</button><button class="btn" data-act="cancel">Cancel</button>';
+  else h+='<button class="btn primary" data-act="official">Load official draw</button><button class="btn" data-act="draw">Random draw</button><button class="btn" data-act="ungroup">Empty all four-balls</button>';
+  h+='</div><div class="fbs">';
+  for(var g=1;g<=NG;g++){var sl=slots(g);h+='<div class="fb"><h3>4-Ball '+g+'</h3><input type="text" data-start="'+g+'" id="st-'+g+'" maxlength="24" aria-label="Tee time or starting hole for 4-Ball '+g+'" placeholder="Tee time or start hole" value="'+esc(c.starts["g"+g]||"")+'">';
+    for(var s=0;s<4;s++){h+='<select data-g="'+g+'" data-s="'+s+'" id="gs-'+g+'-'+s+'" aria-label="4-Ball '+g+' player '+(s+1)+'"><option value="">Open slot</option>';
+      sorted.forEach(function(p){var og=groupOf(p.id);h+='<option value="'+p.id+'"'+(sl[s]===p.id?" selected":"")+'>'+esc(p.name)+(og&&og!==g?" (4-Ball "+og+")":"")+'</option>';});h+='</select>';}
+    h+='</div>';}
+  h+='</div><h2>Course</h2><p class="hint">Selborne par 72. Check the strokes against the club card on the day.</p><div class="course">';
+  for(var i=1;i<=18;i++)h+='<div><b>Hole '+i+'</b><label>Par<input type="number" inputmode="numeric" id="par-'+i+'" data-par="'+i+'" min="3" max="6" value="'+c.pars[i-1]+'"></label><label>Stroke<input type="number" inputmode="numeric" id="si-'+i+'" data-si="'+i+'" min="1" max="18" value="'+c.si[i-1]+'"></label></div>';
+  h+='</div>';
+  if(new Set(c.si).size!==18)h+='<p class="note warn" style="margin-top:10px">Two holes share the same stroke number. Each hole needs its own stroke from 1 to 18.</p>';
+  h+='<h2>Reset</h2><div class="btns">';
+  h+=ui.confirm==="wipe"?'<button class="btn danger" data-act="wipe-yes">Yes, delete every score</button><button class="btn" data-act="cancel">Cancel</button>':'<button class="btn danger" data-act="wipe">Clear all scores</button>';
+  return h+'</div><p class="hint">Handicaps and four-balls stay when scores are cleared.</p>';};
+
+var CHAMP=[402,290,510,141,364,167,347,287,403,496,137,496,407,319,171,372,376,267],CLUB=[402,265,479,134,347,156,347,269,387,479,126,485,400,302,148,359,332,267];
+views.course=function(c){
+  function sum(a,f,t){var n=0;for(var i=f;i<t;i++)n+=a[i];return n;}
+  function fact(k,v){return'<li><span>'+k+'</span><b style="white-space:normal;text-align:right">'+v+'</b></li>';}
+  var h='<img class="photo" src="selborne.jpg" alt="View across the lake to a Selborne green with a red flag" width="1100" height="1100" loading="lazy"><h2>Selborne Park Golf Club</h2><p class="hint">A coastal parkland course cut through forest. It is short by modern standards, but the climbs, drops and tight landing areas reward placement over power.</p><div class="stats">';
+  h+='<div class="stat"><h3>The course</h3><ol>'+fact("Where","Pennington, KZN South Coast")+fact("From Durban","About 70 km south")+fact("Designer","Denis Barker")+fact("Opened","1987")+fact("Par",sum(c.pars,0,18)+" ("+sum(c.pars,0,9)+" out, "+sum(c.pars,9,18)+" in)")+'</ol></div>';
+  h+='<div class="stat"><h3>Tees</h3><ol>'+fact("Championship",sum(CHAMP,0,18).toLocaleString()+" m")+fact("Rating / slope","72.1 / 133")+fact("Club",sum(CLUB,0,18).toLocaleString()+" m")+fact("Rating / slope","70.7 / 130")+'</ol></div>';
+  h+='<div class="stat"><h3>Holes to know</h3><p><b>5th, par 4.</b> The tee sits high above a valley fairway, so the wind picks your club.</p><p style="margin-top:6px"><b>8th, par 4.</b> Short, with a carry over water from the tee.</p><p style="margin-top:6px"><b>9th, par 4.</b> The longest par 4, climbing through big trees to the green.</p><p style="margin-top:6px"><b>11th, par 3.</b> The shortest hole on the card. Miss left or right and it bites.</p></div></div>';
+  h+='<h2>Hole by hole</h2><p class="hint">Distances in metres. Par and stroke follow what is set under Setup.</p><div class="scroll"><table><tr><th class="n">Hole</th><th>Par</th><th>Stroke</th><th>Champ</th><th>Club</th></tr>';
+  function tot(label,f,t){return'<tr><td class="n">'+label+'</td><td class="tot">'+sum(c.pars,f,t)+'</td><td></td><td class="tot">'+sum(CHAMP,f,t)+'</td><td class="tot">'+sum(CLUB,f,t)+'</td></tr>';}
+  for(var i=0;i<18;i++){h+='<tr><td class="n">'+(i+1)+'</td><td>'+c.pars[i]+'</td><td>'+c.si[i]+'</td><td>'+CHAMP[i]+'</td><td>'+CLUB[i]+'</td></tr>';if(i===8)h+=tot("Out",0,9);}
+  h+=tot("In",9,18)+tot("Total",0,18);
+  return h+'</table></div><p class="hint" style="margin-top:8px">Club tee distances come from an online card and may be a metre out on a hole or two.</p>';};
+
+function putDoc(path,f){var ref=db.doc(path);
+  return(exists[path]?ref.update(f).catch(function(e){if(e&&e.code==="invalid_argument")return ref.set(merge(docBody(path),f));throw e;}):ref.set(merge(docBody(path),f))).then(function(){exists[path]=true;});}
+function loadDraw(){var jobs=[["config/main",{drawV:DRAW_V,count:0,groups:DRAW.g,starts:DRAW.s}]];
+  Object.keys(DRAW.h).forEach(function(id){jobs.push(["players/"+id,{hcp:DRAW.h[id]}]);});
+  jobs.forEach(function(j){applyLocal(j[0],j[1]);});
+  if(mode==="local"){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}toast("Official draw loaded.");return render();}
+  render();toast("Loading the draw. Keep this page open.");var i=0;
+  function next(tries){if(i>=jobs.length){toast("Official draw loaded.");return render();}
+    var j=jobs[i];putDoc(j[0],j[1]).then(function(){i++;if(i%10===0)toast("Loading the draw: "+i+" of "+jobs.length);setTimeout(function(){next(0);},120);},function(e){
+      if(e&&e.code==="invalid_argument"){readOnly=true;toast("The draw was not saved. You have view-only access.");return refetch();}
+      if(tries<2)return setTimeout(function(){next(tries+1);},1500);
+      toast("The draw stopped part way. Tap Load official draw again.");refetch();});}
+  next(0);}
+
+var pending=false,lastRoute="";
+function render(fromSnap){
+  var c=cfg(),r=route();
+  var st=$("status"),label=mode==="connecting"?"Connecting":mode==="local"?"This device only":readOnly?"View only":stale?"Reconnecting":"Live";
+  st.className="status"+(label==="Live"?" live":"");st.lastChild.textContent=label;
+  $("sub").textContent="Selborne Park Golf Club · Pennington"+(c.date?" · "+c.date:"");
+  var ind=ranked(PLAYERS.map(function(p){return total(p.id,c);}).filter(function(t){return t.thru;}));
+  $("sum-leader").textContent=ind.length?NAME[ind[0].id]+" · "+ind[0].pts:"No scores yet";
+  var tm=[];for(var g=1;g<=NG;g++)if(members(g).length)tm.push(teamTotal(g,c));ranked(tm);
+  $("sum-team").textContent=!tm.length?"Not drawn":tm[0].thru?"4-Ball "+tm[0].g+" · "+tm[0].pts:"No scores yet";
+  $("sum-in").textContent=ind.length+" of 48";
+  document.querySelectorAll("nav a").forEach(function(a){if(a.getAttribute("href")==="#"+r)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+  var v=$("view"),ae=document.activeElement;
+  if(fromSnap&&r===lastRoute&&ae&&v.contains(ae)&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)){pending=true;return;}
+  pending=false;
+  if(r!==lastRoute){v.innerHTML="";ui.confirm="";lastRoute=r;}
+  var html=views[r](c);
+  if(html!=null){var note="";
+    if(mode==="local")note='<p class="note">Live sharing is not available in this view, so scores entered here stay on this device.</p>';
+    else if(stale)note='<p class="note warn">Live scores cannot be reached right now. What you see may be out of date.</p>';
+    v.innerHTML=note+html;}
+  if(r==="cards"){var s=$("holes"),b=s&&s.querySelector('[aria-pressed="true"]');if(b)s.scrollLeft=b.offsetLeft-s.offsetLeft-s.clientWidth/2+21;}
+}
+window.addEventListener("hashchange",function(){render();window.scrollTo(0,0);});
+document.addEventListener("focusout",function(){if(pending)setTimeout(function(){if(pending)render(true);},50);});
+function saveUi(){try{localStorage.setItem(LS+"-ui",JSON.stringify({group:ui.group,hole:ui.hole}));}catch(e){}}
+function groupsBody(fn){var o={};for(var g=1;g<=NG;g++)o["g"+g]=fn(g);return o;}
+
+$("view").addEventListener("click",function(e){
+  var b=e.target.closest("[data-act]");if(!b)return;var a=b.dataset.act,c=cfg();
+  if(a==="board"){ui.board=b.dataset.v;return render();}
+  if(a==="hole"){ui.hole=Number(b.dataset.h);saveUi();return render();}
+  if(a==="prev"||a==="next"){ui.hole=Math.min(18,Math.max(1,ui.hole+(a==="next"?1:-1)));saveUi();return render();}
+  if(a==="cancel"){ui.confirm="";return render();}
+  if(a==="draw"||a==="ungroup"||a==="wipe"||a==="official"){ui.confirm=a;return render();}
+  if(!canEdit())return;
+  if(a==="draw-yes"||a==="ungroup-yes")materialize();
+  if(a==="inc"||a==="dec"){var id=b.dataset.p,g=gross(id,ui.hole),f={};
+    f["h"+ui.hole]=g==null?c.pars[ui.hole-1]:Math.min(15,Math.max(1,g+(a==="inc"?1:-1)));write("players/"+id,f);return render();}
+  if(a==="clearhole"){var ids=ui.group==="all"?PLAYERS.map(function(p){return p.id;}):members(Number(ui.group));
+    ids.forEach(function(id){if(gross(id,ui.hole)!=null){var f={};f["h"+ui.hole]=null;write("players/"+id,f);}});return render();}
+  if(a==="official-yes"){ui.confirm="";return loadDraw();}
+  if(a==="draw-yes"){var pool=PLAYERS.map(function(p){return p.id;});for(var i=pool.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=pool[i];pool[i]=pool[j];pool[j]=t;}
+    write("config/main",{groups:groupsBody(function(g){return pool.slice((g-1)*4,g*4);})});ui.confirm="";toast("Four-balls drawn.");return render();}
+  if(a==="ungroup-yes"){write("config/main",{groups:groupsBody(function(){return["","","",""];})});ui.confirm="";return render();}
+  if(a==="wipe-yes"){PLAYERS.forEach(function(p){var f={},any=false;for(var h=1;h<=18;h++){if(gross(p.id,h)!=null)any=true;f["h"+h]=null;}if(any)write("players/"+p.id,f);});
+    ui.confirm="";toast("All scores cleared.");return render();}
+});
+$("view").addEventListener("change",function(e){
+  var t=e.target,d=t.dataset;
+  if(t.id==="sel-group"){ui.group=t.value;saveUi();return render();}
+  if(t.id==="banter-name"){try{localStorage.setItem(LS+"-name",t.value.trim());}catch(x){}return;}
+  if(t.id==="banter-text")return;
+  if(!canEdit()){render();return;}
+  if(d.hcp||d.start||d.g)materialize();
+  if(d.hcp){var v=t.value===""?null:Math.min(54,Math.max(-9,Math.round((Number(t.value)||0)*10)/10));if(v!=null)t.value=v;write("players/"+d.hcp,{hcp:v});var po=$("po-"+d.hcp),ch=$("ch-"+d.hcp);if(po)po.textContent=playing(d.hcp);if(ch)ch.textContent=courseH(d.hcp);return;}
+  if(t.id==="cf-date"){write("config/main",{date:t.value.trim()});$("sub").textContent="Selborne Park Golf Club · Pennington"+(t.value.trim()?" · "+t.value.trim():"");return;}
+  if(t.id==="cf-allow"){write("config/main",{allow:Number(t.value)});return;}
+  if(t.id==="cf-count"){write("config/main",{count:Number(t.value)});return;}
+  if(t.id==="cf-slope"){var sv=Math.round(Number(t.value));if(!(sv>=55&&sv<=155)){t.value=cfg().slope;return toast("Slope must be 55 to 155.");}write("config/main",{slope:sv});return;}
+  if(t.id==="cf-cr"){var cv=Math.round(Number(t.value)*10)/10;if(!(cv>=55&&cv<=85)){t.value=cfg().cr;return toast("Course rating must be 55 to 85.");}write("config/main",{cr:cv});return;}
+  if(d.start){var s={};s["g"+d.start]=t.value.trim();write("config/main",{starts:s});return;}
+  if(d.g){var id=t.value,g=Number(d.g),sl=Number(d.s),body={};
+    for(var k=1;k<=NG;k++){var a=slots(k),ch=false;if(id)for(var i=0;i<4;i++)if(a[i]===id){a[i]="";ch=true;}
+      if(k===g){a[sl]=id;ch=true;}if(ch)body["g"+k]=a;}
+    write("config/main",{groups:body});return render();}
+  if(d.par||d.si){var c=cfg(),key=d.par?"pars":"si",arr=c[key].slice(),n=Math.round(Number(t.value)),lo=d.par?3:1,hi=d.par?6:18;
+    if(!(n>=lo&&n<=hi)){t.value=arr[Number(d.par||d.si)-1];return toast(d.par?"Par must be 3 to 6.":"Stroke must be 1 to 18.");}
+    arr[Number(d.par||d.si)-1]=n;var f={};f[key]=arr;write("config/main",f);return;}
+});
+$("view").addEventListener("submit",function(e){
+  e.preventDefault();if(e.target.id!=="banter-form")return;
+  var name=$("banter-name").value.trim().slice(0,30),text=$("banter-text").value.trim().slice(0,280);
+  if(!name)return toast("Add your name first.");if(!text)return toast("Write a message first.");
+  if(!canEdit())return;
+  try{localStorage.setItem(LS+"-name",name);}catch(x){}
+  var m={name:name,text:text,ts:Date.now()};$("banter-text").value="";
+  if(mode==="local"){S.banter.unshift(m);try{localStorage.setItem(LS,JSON.stringify(S));}catch(x){}$("banter-list").innerHTML=banterList();return;}
+  db.collection("banter").add(m).catch(function(err){$("banter-text").value=text;
+    if(err&&err.code==="invalid_argument"){readOnly=true;toast("Your message was not posted. You have view-only access.");render();}else toast("Could not post just now. Try again.");});
+});
+render();
+</script>
+</body>
+</html>
